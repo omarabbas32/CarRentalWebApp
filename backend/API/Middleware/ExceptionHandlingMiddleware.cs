@@ -42,6 +42,10 @@ public class ExceptionHandlingMiddleware
                 code = HttpStatusCode.NotFound;
                 result = JsonSerializer.Serialize(new { error = notFoundException.Message });
                 break;
+            case InvalidCredentialsException invalidCredentialsException:
+                code = HttpStatusCode.Unauthorized;
+                result = JsonSerializer.Serialize(new { error = invalidCredentialsException.Message });
+                break;
             case UnauthorizedAccessException:
                 code = HttpStatusCode.Unauthorized;
                 result = JsonSerializer.Serialize(new { error = "Authentication is required." });

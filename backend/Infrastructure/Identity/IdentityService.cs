@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Models;
 using Domain.User;
@@ -63,7 +64,7 @@ namespace Infrastructure.Identity
 
             if (user == null || !_passwordHasher.VerifyPassword(password, user.PasswordHash))
             {
-                throw new Exception("Invalid email or password.");
+                throw new InvalidCredentialsException();
             }
 
             return await GenerateAuthenticationResultAsync(user);

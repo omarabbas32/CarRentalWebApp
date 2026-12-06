@@ -47,6 +47,7 @@ public static class DbSeeder
         var section = configuration.GetSection("Seed:Admin");
         var email = section["Email"]?.Trim();
         var password = section["Password"];
+        var resetPassword = bool.TryParse(section["ResetPassword"], out var reset) && reset;
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
@@ -57,11 +58,23 @@ public static class DbSeeder
 
         // Emails are compared case-insensitively so a differently-cased value in
         // configuration cannot create a second, competing administrator.
-        var existing = await context.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower(), cancellationToken);
+        var matchingUsers = context.Users.Where(user => user.Email.ToLower() == email.ToLower());
+        var existing = resetPassword
+            ? await matchingUsers.SingleOrDefaultAsync(cancellationToken)
+            : await matchingUsers.FirstOrDefaultAsync(cancellationToken);
 
         if (existing is not null)
         {
+            if (resetPassword)
+            {
+                if (existing.Role == UserRole.Admin)
+                    await ResetSeedPasswordAsync(context, passwordHasher, existing, password, logger, cancellationToken);
+                else
+                    logger.LogWarning("Admin password reset skipped: the configured email belongs to a non-admin account.");
+
+                return;
+            }
+
             if (existing.Role == UserRole.Admin)
             {
                 logger.LogInformation("Admin seeding skipped: {Email} is already an administrator.", email);
@@ -103,5 +116,30 @@ public static class DbSeeder
         await context.SaveChangesAsync(cancellationToken);
 
         logger.LogWarning("Seeded administrator {Email} ({Id}).", admin.Email, admin.Id);
+    }
+
+    internal static async Task ResetSeedPasswordAsync(
+        AppDbContext context,
+        IPasswordHasher passwordHasher,
+        User user,
+        string password,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (passwordHasher.VerifyPassword(password, user.PasswordHash))
+            return;
+
+        var now = DateTime.UtcNow;
+        var activeTokens = await context.RefreshTokens
+            .Where(token => token.UserId == user.Id && token.Revoked == null && token.Expires > now)
+            .ToListAsync(cancellationToken);
+
+        user.PasswordHash = passwordHasher.HashPassword(password);
+        user.UpdatedAt = now;
+        foreach (var token in activeTokens)
+            token.Revoked = now;
+
+        await context.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Reset password for seeded account {Email}.", user.Email);
     }
 }
