@@ -12,7 +12,8 @@ RUN dotnet publish API/API.csproj --configuration Release --no-restore --output 
 
 FROM mcr.microsoft.com/dotnet/aspnet:9.0
 WORKDIR /app
-ENV ASPNETCORE_HTTP_PORTS=8080
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    Database__MigrateOnStartup=true
 EXPOSE 8080
 
 COPY --from=build /app/publish .

@@ -158,18 +158,17 @@ builder.Services.AddScoped<IAppDbContext>(provider => provider.GetRequiredServic
 
 var app = builder.Build();
 
-if (migrateOnly)
+if (migrateOnly || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
     await database.MigrateAsync();
     app.Logger.LogInformation("Database migrations are up to date.");
-    return;
+    if (migrateOnly)
+        return;
 }
 
-// Provision the first administrator. Does nothing unless Seed:Admin:Email and
-// Seed:Admin:Password are both configured, so this is safe to leave enabled in
-// every environment. See Infrastructure/Data/DbSeeder.cs.
+// Provision the first administrator and any explicitly enabled demo data.
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -177,17 +176,16 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
-        await DbSeeder.SeedAdminAsync(
-            services.GetRequiredService<AppDbContext>(),
-            services.GetRequiredService<IPasswordHasher>(),
-            builder.Configuration,
-            seedLogger);
+        var context = services.GetRequiredService<AppDbContext>();
+        var passwordHasher = services.GetRequiredService<IPasswordHasher>();
+        await DbSeeder.SeedAdminAsync(context, passwordHasher, app.Configuration, seedLogger);
+        await DemoSeeder.SeedAsync(context, passwordHasher, app.Configuration, seedLogger);
     }
     catch (Exception ex)
     {
         // A database that is unreachable or un-migrated must not stop the API
         // from starting — the failure is logged and the app carries on.
-        seedLogger.LogError(ex, "Admin seeding failed.");
+        seedLogger.LogError(ex, "Database seeding failed.");
     }
 }
 
