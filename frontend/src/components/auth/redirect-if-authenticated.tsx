@@ -2,7 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { useAuth } from "@/components/providers/auth-provider";
+import { STAFF_ROLES, useAuth } from "@/components/providers/auth-provider";
+import { adminRoutes } from "@/lib/admin-routes";
+import { UserRole } from "@/lib/enums";
 
 /**
  * Sends an already-signed-in visitor away from the auth screens.
@@ -18,20 +20,31 @@ export function useRedirectIfAuthenticated(): boolean {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const isAuthenticated = session !== null;
-  const next = safeNext(searchParams.get("next"));
+  const destination = session ? signInDestination(session.role, searchParams.get("next")) : null;
 
   useEffect(() => {
-    if (isLoading || !isAuthenticated) return;
-    router.replace(next);
-  }, [isLoading, isAuthenticated, next, router]);
+    if (isLoading || destination === null) return;
+    router.replace(destination);
+  }, [isLoading, destination, router]);
 
-  return isAuthenticated;
+  return session !== null;
 }
 
-export function useNextPath(): string {
-  const searchParams = useSearchParams();
-  return safeNext(searchParams.get("next"));
+export function signInDestination(role: UserRole, next: string | null): string {
+  const isStaff = STAFF_ROLES.some((staffRole) => staffRole === role);
+  const home = isStaff ? adminRoutes.home : role === UserRole.Owner ? "/owner" : "/";
+  const path = safeNext(next);
+  const pathname = path.split(/[?#]/, 1)[0];
+
+  if (pathname === "/" || /^\/(login|register)\/?$/.test(pathname)) return home;
+  if ((pathname === adminRoutes.home || pathname.startsWith(`${adminRoutes.home}/`)) && !isStaff)
+    return home;
+  if ((pathname === "/owner" || pathname.startsWith("/owner/")) && role !== UserRole.Owner)
+    return home;
+  if (/^\/cars\/[^/]+\/book\/?$/.test(pathname) && role === UserRole.Owner)
+    return home;
+
+  return path;
 }
 
 /**
@@ -42,9 +55,14 @@ export function useNextPath(): string {
  * Exported so `scripts/verify-logic.ts` can pin the behaviour.
  */
 export function safeNext(value: string | null): string {
-  if (!value) return "/";
-  if (!value.startsWith("/")) return "/";
-  // `//evil.example` and `/\evil.example` are protocol-relative URLs, not paths.
-  if (value.startsWith("//") || value.startsWith("/\\")) return "/";
-  return value;
+  if (!value?.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
+
+  const origin = "https://app.invalid";
+  try {
+    const url = new URL(value, origin);
+    if (url.origin !== origin || url.pathname.startsWith("//")) return "/";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
 }
