@@ -23,7 +23,9 @@ public static class DemoSeeder
         if (!bool.TryParse(demo["Enabled"], out var enabled) || !enabled)
             return;
 
-        if (await context.Users.AnyAsync(user => user.Id == OwnerId, cancellationToken))
+        var existingOwner = await context.Users.FindAsync([OwnerId], cancellationToken);
+        var resetPassword = bool.TryParse(demo["ResetOwnerPassword"], out var reset) && reset;
+        if (existingOwner is not null && !resetPassword)
             return;
 
         var email = demo["OwnerEmail"]?.Trim().ToLowerInvariant();
@@ -31,6 +33,19 @@ public static class DemoSeeder
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
             logger.LogWarning("Demo seeding requires Seed:Demo:OwnerEmail and Seed:Demo:OwnerPassword.");
+            return;
+        }
+
+        if (existingOwner is not null)
+        {
+            if (existingOwner.Role != UserRole.Owner ||
+                !string.Equals(existingOwner.Email, email, StringComparison.OrdinalIgnoreCase))
+            {
+                logger.LogWarning("Demo owner password reset skipped: the configured email and owner role must match the seeded account.");
+                return;
+            }
+
+            await DbSeeder.ResetSeedPasswordAsync(context, passwordHasher, existingOwner, password, logger, cancellationToken);
             return;
         }
 
