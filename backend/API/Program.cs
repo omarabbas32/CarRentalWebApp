@@ -12,7 +12,8 @@ using Microsoft.EntityFrameworkCore;
 using MediatR;
 using FluentValidation;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateOnly = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(migrateOnly ? Array.Empty<string>() : args);
 
 // Configuration
 builder.Services.Configure<Infrastructure.Files.CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
@@ -156,6 +157,15 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(builder
 builder.Services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
 var app = builder.Build();
+
+if (migrateOnly)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    await database.MigrateAsync();
+    app.Logger.LogInformation("Database migrations are up to date.");
+    return;
+}
 
 // Provision the first administrator. Does nothing unless Seed:Admin:Email and
 // Seed:Admin:Password are both configured, so this is safe to leave enabled in
