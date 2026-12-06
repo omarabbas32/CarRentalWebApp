@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Car, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,10 +8,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { AuthError } from "@/components/auth/auth-error";
 import { PasswordChecklist } from "@/components/auth/password-checklist";
-import {
-  useNextPath,
-  useRedirectIfAuthenticated,
-} from "@/components/auth/redirect-if-authenticated";
+import { useRedirectIfAuthenticated } from "@/components/auth/redirect-if-authenticated";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api/errors";
 import { UserRole } from "@/lib/enums";
@@ -43,8 +39,6 @@ const ROLE_CHOICES = [
 
 export function RegisterForm() {
   const { signUp } = useAuth();
-  const router = useRouter();
-  const next = useNextPath();
   const alreadySignedIn = useRedirectIfAuthenticated();
 
   const [firstName, setFirstName] = useState("");
@@ -102,7 +96,6 @@ export function RegisterForm() {
         lastName: lastName.trim(),
         role,
       });
-      router.replace(next);
     } catch (cause) {
       // A duplicate email throws a plain Exception server-side, so it arrives
       // as a 500 and is worded by mapApiError.

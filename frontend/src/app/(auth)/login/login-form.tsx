@@ -1,23 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { AuthError } from "@/components/auth/auth-error";
-import {
-  useNextPath,
-  useRedirectIfAuthenticated,
-} from "@/components/auth/redirect-if-authenticated";
+import { useRedirectIfAuthenticated } from "@/components/auth/redirect-if-authenticated";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api/errors";
 
 export function LoginForm() {
   const { signIn } = useAuth();
-  const router = useRouter();
-  const next = useNextPath();
   const alreadySignedIn = useRedirectIfAuthenticated();
 
   const [email, setEmail] = useState("");
@@ -40,10 +34,7 @@ export function LoginForm() {
 
     try {
       await signIn(email.trim(), password);
-      router.replace(next);
     } catch (cause) {
-      // A credential failure arrives as a generic 500 — the server throws a
-      // plain Exception — so the wording comes from mapApiError, not the body.
       setError(
         cause instanceof ApiError
           ? cause
@@ -63,7 +54,7 @@ export function LoginForm() {
     <div className="space-y-8">
       <div className="space-y-2">
         <h1 className="text-h1">Welcome back</h1>
-        <p className="text-muted-foreground">Sign in to find a car or manage your trips.</p>
+        <p className="text-muted-foreground">Sign in with your CarRental account.</p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-6">

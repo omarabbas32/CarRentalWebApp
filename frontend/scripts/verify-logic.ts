@@ -22,7 +22,8 @@ import { canCancelBooking, isBookingParticipant, TRIP_TABS } from "@/lib/booking
 import { buildAttentionList, carIdsWithBookings, inboxAction, INBOX_TABS, ownerStats, renterLabel, todayTimeline } from "@/lib/owner";
 import { EMPTY_DRAFT, errorsForStep, normaliseVin, toCarInput, validateCarDraft, WIZARD_STEPS, type CarDraft } from "@/lib/car-form";
 import { clampCleanliness, clampFuel, inspectionModeFor, validateInspection } from "@/lib/inspection";
-import { safeNext } from "@/components/auth/redirect-if-authenticated";
+import { safeNext, signInDestination } from "@/components/auth/redirect-if-authenticated";
+import { adminRoutes } from "@/lib/admin-routes";
 import { canReviewBooking, formatRating, ownReview, reviewDirectionFor, starDistribution } from "@/lib/reviews";
 import { canMessageOnBooking, counterpartyOf, groupMessagesByDay } from "@/lib/messages";
 import { isUnread, notificationHref, notificationIcon } from "@/lib/notifications";
@@ -152,6 +153,10 @@ check("a business-rule 500 becomes a human sentence, never the server text", () 
   for (const op of ["createBooking", "login", "getCar", "endTrip"] as const) {
     assert.ok(!mapApiError(op, 500).includes("internal server error"));
   }
+});
+check("login rejects incorrect credentials with a sign-in form message", () => {
+  assert.equal(mapApiError("login", 401), "Email or password is incorrect.");
+  assert.equal(mapApiError("getCars", 401), "Please sign in to continue.");
 });
 check("rate limiting covers both 429 and ASP.NET's default 503", () => {
   const msg = "Too many attempts. Wait about a minute and try again.";
@@ -699,6 +704,22 @@ check("refuses off-site destinations", () => {
   assert.equal(safeNext("javascript:alert(1)"), "/");
   assert.equal(safeNext(null), "/");
   assert.equal(safeNext(""), "/");
+});
+check("shared sign-in opens the workspace for each role", () => {
+  assert.equal(signInDestination(UserRole.Renter, null), "/");
+  assert.equal(signInDestination(UserRole.Owner, null), "/owner");
+  assert.equal(signInDestination(UserRole.Admin, null), adminRoutes.home);
+  assert.equal(signInDestination(UserRole.Staff, null), adminRoutes.home);
+});
+check("shared sign-in preserves relevant links and skips other workspaces", () => {
+  assert.equal(signInDestination(UserRole.Renter, "/trips"), "/trips");
+  assert.equal(signInDestination(UserRole.Owner, "/owner/cars"), "/owner/cars");
+  assert.equal(signInDestination(UserRole.Staff, adminRoutes.users), adminRoutes.users);
+  assert.equal(signInDestination(UserRole.Admin, "/owner"), adminRoutes.home);
+  assert.equal(signInDestination(UserRole.Owner, adminRoutes.users), "/owner");
+  assert.equal(signInDestination(UserRole.Renter, "/browse/../owner"), "/");
+  assert.equal(signInDestination(UserRole.Owner, "/cars/abc/book"), "/owner");
+  assert.equal(signInDestination(UserRole.Owner, "/login?next=/trips"), "/owner");
 });
 
 console.log("\nreviews");

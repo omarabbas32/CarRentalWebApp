@@ -285,7 +285,7 @@ export function mapApiError(
       // the fallback for a 400 with no usable body.
       return "Some details need fixing. Check the highlighted fields.";
     case 401:
-      return "Please sign in to continue.";
+      return operation === "login" ? BUSINESS_FAILURE.login : "Please sign in to continue.";
     case 403:
       return FORBIDDEN[operation] ?? "You don't have permission to do that.";
     case 404:
