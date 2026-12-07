@@ -191,7 +191,7 @@ const port = (server.address() as AddressInfo).port;
 process.env.NEXT_PUBLIC_API_BASE_URL = `http://127.0.0.1:${port}`;
 
 // Imported after the base URL is set — the client reads it at module load.
-const { apiRequest, registerTokenProvider, registerUnauthorizedHandler } = await import(
+const { apiRequest, apiUrl, registerTokenProvider, registerUnauthorizedHandler } = await import(
   "@/lib/api/client"
 );
 const { ApiError } = await import("@/lib/api/errors");
@@ -205,6 +205,21 @@ const notificationsApi = await import("@/lib/api/notifications");
 
 try {
   console.log("\nrequests");
+
+  await check("HTTPS pages upgrade an HTTP API base and remove its trailing slash", async () => {
+    const saved = process.env.NEXT_PUBLIC_API_BASE_URL;
+    const location = { protocol: "https:" };
+    process.env.NEXT_PUBLIC_API_BASE_URL = "http://api.example.test/";
+    Object.defineProperty(globalThis, "window", { configurable: true, value: { location } });
+    try {
+      assert.equal(apiUrl("/api/auth/login"), "https://api.example.test/api/auth/login");
+      location.protocol = "http:";
+      assert.equal(apiUrl("/api/auth/login"), "http://api.example.test/api/auth/login");
+    } finally {
+      Reflect.deleteProperty(globalThis, "window");
+      process.env.NEXT_PUBLIC_API_BASE_URL = saved;
+    }
+  });
 
   await check("GET with query: dates are UTC, category is the enum name", async () => {
     seen.length = 0;

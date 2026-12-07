@@ -17,7 +17,12 @@ import { ApiError, mapApiError, toFieldErrors, type ApiOperation } from "./error
  * the client at a stub server.
  */
 function baseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+  const configuredUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
+
+  // An HTTPS page must reach the API over HTTPS, even if an old build setting still says HTTP.
+  return typeof window !== "undefined" && window.location.protocol === "https:"
+    ? configuredUrl.replace(/^http:\/\//i, "https://")
+    : configuredUrl;
 }
 
 if (!baseUrl() && process.env.NODE_ENV !== "production") {
@@ -104,7 +109,7 @@ export async function apiRequest<T>(
     next,
   } = options;
 
-  const url = `${baseUrl()}${path}${buildQuery(query)}`;
+  const url = `${apiUrl(path)}${buildQuery(query)}`;
   const headers: Record<string, string> = {};
 
   if (auth) {
