@@ -2,7 +2,11 @@
 
 A peer-to-peer car rental REST API built with **Clean Architecture** and **CQRS**. Owners list vehicles, renters search by location/date/features, and every booking runs through a full trip lifecycle with pickup and return inspections.
 
-The [backend](#architecture) is the part I built to practise production API design: layered dependencies, a MediatR pipeline that handles cross-cutting concerns, JWT auth with refresh-token rotation, and EF Core against PostgreSQL. The [frontend](frontend/README.md) is a Next.js 16 client built against it — search and booking for renters, a workbench for owners, a review console for staff.
+The [backend](#architecture) uses layered dependencies, a MediatR pipeline that handles cross-cutting concerns, JWT auth with refresh-token rotation, and EF Core against PostgreSQL. The [frontend](frontend/README.md) is a Next.js 16 client built against it — search and booking for renters, a workbench for owners, a review console for staff.
+
+**[Live demo](https://carrentalwebapp.duckdns.org/) · [GitHub](https://github.com/omarabbas32/CarRentalWebApp)**
+
+**[Create a test account](https://carrentalwebapp.duckdns.org/register) · [Sign in](https://carrentalwebapp.duckdns.org/login)**
 
 ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)
@@ -11,8 +15,46 @@ The [backend](#architecture) is the part I built to practise production API desi
 
 ---
 
+## Try the live demo
+
+1. Open the [live app](https://carrentalwebapp.duckdns.org/) and pick a date range to search. Open a listing to see its features, daily rate, and booking options.
+2. To explore the renter flow, create a **Renter** account with an email you control. Request a booking and follow it from **My trips**. Use test information in the public demo.
+3. To explore the owner flow, create a separate **Owner** account. After signing in, open the Owner Dashboard to add a vehicle and see how listings and booking requests are managed.
+
+All roles use the same [sign-in page](https://carrentalwebapp.duckdns.org/login). The Staff Console covers verification review and user lookup, and the Admin role can manage user accounts. Privileged accounts are provisioned separately. See [role-based access](#security) and the [API reference](#api-reference) for how those actions are enforced.
+
+### Recruiter admin login
+
+Sign in with the demo admin account below to go directly to the verification queue. [Sign in to review verifications](https://carrentalwebapp.duckdns.org/login?next=%2Fops-console-9d4f1a%2Fverifications)
+
+- **Email** `omarsuperadmin@carrent.com`
+
+Use the verification queue to review pending submissions. User management is also available. [Verifications](https://carrentalwebapp.duckdns.org/ops-console-9d4f1a/verifications) · [Users](https://carrentalwebapp.duckdns.org/ops-console-9d4f1a/users)
+
+### What I built
+
+- **Availability and pricing.** Search filters out overlapping confirmed bookings and trips in progress. The backend calculates and stores the booking price breakdown.
+- **Trip workflows.** Owners and renters follow a booking from request through pickup and return. Inspections capture mileage, condition, and photos.
+- **Account and role controls.** The API validates requests, authorizes privileged operations, and rotates refresh tokens. The frontend directs each role to its workspace after sign-in.
+- **Deployment.** The Next.js frontend and ASP.NET Core API run as separate Docker services in Dokploy, backed by PostgreSQL. The API applies pending EF Core migrations at container startup. See the [frontend Dockerfile](frontend/Dockerfile) and [API Dockerfile](backend/Dockerfile).
+
+## A booking through the system
+
+Availability searches read existing trips and bookings. A booking request changes state. CQRS separates these paths, and the MediatR pipeline handles validation before a handler runs. The backend calculates the price so the browser does not control the final amount.
+
+```mermaid
+flowchart LR
+    Client[Next.js] --> API[ASP.NET Core]
+    API --> V[MediatR validation]
+    V --> Q[Availability query]
+    V --> C[Booking command]
+    Q --> DB[(PostgreSQL)]
+    C --> DB
+```
+
 ## Table of contents
 
+- [Try the live demo](#try-the-live-demo)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Request pipeline](#request-pipeline)
